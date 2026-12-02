@@ -582,6 +582,17 @@ def one_cell(name):
     return not os.path.exists(os.path.join(WEIGHTS, name[:-4] + ".symbols.txt"))
 
 
+def font_glyphs(name):
+    """The generator's font_glyphs(): one cell, not a file of colour pictures
+    (file version 9) and not the combining marks of term-marks, which a
+    terminal draws over the letter before them."""
+    if not one_cell(name) or name.startswith("neuronte-term-marks-"):
+        return False
+    with open(os.path.join(WEIGHTS, name), "rb") as fh:
+        head = fh.read(12)
+    return not (len(head) == 12 and head[8:12] == bytes([9, 0, 0, 0]))
+
+
 def stamp(folder, names, metric):
     """The stamps beside FOLDER's files: one in it, or the steps' in the
     directory above it (STATE/NAME.stamp for STATE/fonts)."""
@@ -610,7 +621,7 @@ def stamp(folder, names, metric):
             (weights if m.group(1) == "weight" else outputs)[m.group(5)] = m.group(2)
     expected = {n for n in os.listdir(WEIGHTS)
                 if re.fullmatch(r"neuronte-ui\d+(-italic)?-v\d+\.nrt", n)
-                or (re.fullmatch(r"neuronte-(term|kilix)-.*\.nrt", n) and one_cell(n))}
+                or (re.fullmatch(r"neuronte-(term|kilix)-.*\.nrt", n) and font_glyphs(n))}
     expected |= {newest(p) for p in ("neuronte-split-v", "neuronte-ui-scaled-latin1-v",
                                      "neuronte-ui-scaled-latin1-italic-advances-v", "neuronte-ui-large-latin1-v")}
     if metric:  # every file of Neuronte Sans Metric is used by one of its faces
@@ -724,11 +735,11 @@ def main():
         m_set, n, w, p = sans_family(lib, fonts, METRIC, "Neuronte Sans Metric", m_fam, m_large, handles)
         total, wrong, pens = total + n, wrong + w, pens + p
     # Text first, then a terminal's own symbols; never a bundle drawn for
-    # another box than one cell.
+    # another box than one cell, a picture file or term-marks (font_glyphs).
     bundles = [newest("neuronte-split-v")]
     for kind in ("term", "kilix"):
         bundles += sorted(n for n in os.listdir(WEIGHTS)
-                          if re.fullmatch(rf"neuronte-{kind}-.*\.nrt", n) and one_cell(n))
+                          if re.fullmatch(rf"neuronte-{kind}-.*\.nrt", n) and font_glyphs(n))
     source, bundle_handles = {}, []
     for name in bundles:
         h = open_file(lib, os.path.join(WEIGHTS, name))

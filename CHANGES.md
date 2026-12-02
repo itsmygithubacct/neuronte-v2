@@ -1,5 +1,35 @@
 # Changes
 
+## 2.7.0
+
+Every file of 2.6.0 is still here byte for byte and draws the same pixels
+and advances; `tests/golden.json` keeps all 105 of its entries unchanged and
+adds two. The nine font files `neuronte-fontfile` makes are the same bytes
+as 2.6.0 made (`tests/fontfile-golden.txt` is unchanged). The set is 127
+files, 147,098,374 bytes, from 124 files, 144,108,937 bytes.
+
+- **The library is Neuronte 0.1.8's.** `src/neuronte.c`, `src/rgba.c`,
+  `src/rgba.h` and `include/neuronte.h` are 0.1.8's, byte for byte. It
+  adds pictures (file version 9) and four calls: `neuronte_rgba_pictures()`,
+  `neuronte_rgba_has()`, `neuronte_rgba()` and `neuronte_draw_rgba()`.
+  Every existing call is as it was, and the soname is still
+  `libneuronte.so.0`. `make test` runs Neuronte's `tests/check_rgba.py`
+  (with `train/rgba_ref.py` and `train/pack_rgba.py`, copied too), and
+  `tests/check_set.py` hashes every picture at 12, 24 and 64 px.
+- **`neuronte-kilix-v1`**: Kilix from Legend of Kilix, 40 colour pictures
+  (four facings, ten poses) at U+F0000 + 10 x facing + pose, 1,503,436
+  bytes. It is trained on the game's Kilix art, which its copyright holder
+  released under MIT; `PROVENANCE.md` says so.
+- **`neuronte-term-marks-v1`**, opened beside the terminal bundle like the
+  other ten, with its list: 166 characters, among them the combining
+  diacritical marks (less U+0360 to U+0363, left untrained), the Lao vowel
+  signs and tone marks, the soft hyphen and the typographic spaces. Not a
+  default; it replaces nothing.
+- **The font files leave both out.** `neuronte-fontfile` takes a bundle
+  for Neuronte Mono only if its characters can be glyphs of a font file:
+  not a picture file, and not term-marks, whose marks a terminal draws over
+  the letter before them. `docs/neuronte-fontfile.md` says so.
+
 ## 2.6.0
 
 Every file of 2.5.1 is still here byte for byte and draws the same pixels

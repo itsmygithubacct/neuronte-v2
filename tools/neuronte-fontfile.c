@@ -1336,6 +1336,28 @@ static int one_cell(const listing *l, const char *name)
     return access(card, F_OK) != 0;
 }
 
+/* 1 for a bundle whose characters can be glyphs of a font file: one cell
+ * each (above), not a file of colour pictures (file version 9, which has
+ * no characters at all), and not the combining marks of term-marks, which
+ * a terminal draws over the letter before them in that letter's cell and
+ * a font file's glyph, a box of its own with an advance, cannot. Read from
+ * the name and the header only, so a stamp of names gives the same list. */
+static int font_glyphs(const listing *l, const char *name)
+{
+    char path[MAX_PATH_LEN + 160];
+    unsigned char head[12];
+    FILE *f;
+    size_t got = 0;
+    if (!one_cell(l, name) || !strncmp(name, "neuronte-term-marks-", 20))
+        return 0;
+    snprintf(path, sizeof path, "%s/%s", l->dir, name);
+    if ((f = fopen(path, "rb")) != NULL) {
+        got = fread(head, 1, sizeof head, f);
+        fclose(f);
+    }
+    return !(got == sizeof head && head[8] == 9 && !head[9] && !head[10] && !head[11]);
+}
+
 static void open_sources(sources *src, weights *ws, const listing *l, int sans, int mono)
 {
     char prefix[64];
@@ -1358,14 +1380,15 @@ static void open_sources(sources *src, weights *ws, const listing *l, int sans, 
     }
     /* The newest split bundle, then every term bundle by name, then every
      * kilix bundle by name: text first, a terminal's own symbols after it.
-     * A character goes to the first trained on it. */
+     * A character goes to the first trained on it. Only bundles whose
+     * characters can be a font file's glyphs (font_glyphs()) are taken. */
     if ((name = newest(l, "neuronte-split-v")) != NULL)
         src->term[src->terms++] = use(ws, l, name);
     for (i = 0; mono && i < l->count && src->terms < MAX_TERMS; i++)
-        if (!strncmp(l->names[i], "neuronte-term-", 14) && one_cell(l, l->names[i]))
+        if (!strncmp(l->names[i], "neuronte-term-", 14) && font_glyphs(l, l->names[i]))
             src->term[src->terms++] = use(ws, l, l->names[i]);
     for (i = 0; mono && i < l->count && src->terms < MAX_TERMS; i++)
-        if (!strncmp(l->names[i], "neuronte-kilix-", 15) && one_cell(l, l->names[i]))
+        if (!strncmp(l->names[i], "neuronte-kilix-", 15) && font_glyphs(l, l->names[i]))
             src->term[src->terms++] = use(ws, l, l->names[i]);
 }
 

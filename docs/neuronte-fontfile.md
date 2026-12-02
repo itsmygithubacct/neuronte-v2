@@ -49,7 +49,8 @@ characters in 1,125,900 bytes. These five files are the same bytes with
 the weights of 2.6.0. The four Neuronte Sans Metric files of 2.6.0 are
 224,648, 231,092, 236,968 and 243,252 bytes. Neuronte Mono takes no
 bundle drawn for two cells (a `NAME.symbols.txt` beside it), so the wide
-bundles of 2.6.0 are not in it.
+bundles of 2.6.0 are not in it; nor the two files of 2.7.0, so all nine
+files are the same bytes with the weights of 2.7.0 too.
 
 **Characters.** A file maps exactly the characters its nets were trained
 on (`neuronte_untrained()` is 0) and nothing else. Neuronte Sans has the
@@ -73,6 +74,11 @@ beside it in the weights directory, which is how
 `neuronte-kilix-chrome-v2` (drawn for a box of two cells) and
 `neuronte-weather-colour-v1` (colour, in two halves) say what they
 are; a bundle of one-cell characters has `NAME.list.txt` or no card.
+Two more are left out by what they are. A file of colour pictures (file
+version 9, such as `neuronte-kilix-v1`) has no characters. The combining
+marks of `neuronte-term-marks-v1` are drawn by a terminal over the
+letter before them, in that letter's cell, which a glyph of its own
+with an advance cannot do; the generator knows that bundle by its name.
 Install the cards with the weights. With the weights of 2.4.0 the
 glyphs are the same without them (the file then differs only in its
 record of the weight files it was made from), because every symbol of

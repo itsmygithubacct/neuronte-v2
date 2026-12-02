@@ -46,8 +46,13 @@
  * into tiles. It opens by itself, as a bundle member and in a drawing
  * file, and draws as one net: one call per glyph, one cache entry per
  * glyph.
+ *
+ * An RGBA file (version 9) holds whole colour pictures, one per scalar,
+ * and no characters. It opens by itself only, and is drawn by
+ * neuronte_rgba() and neuronte_draw_rgba(); src/rgba.c describes it.
  */
 #include "neuronte.h"
+#include "rgba.h"
 
 #include <limits.h>
 #include <math.h>
@@ -223,6 +228,7 @@ struct neuronte {
     int binary;     /* distance-net draw calls cut coverage at one half */
     int untrained;  /* 1: draw the untrained mark for scalars outside the table */
     struct letters *let; /* a drawing file's letter edges, or NULL */
+    struct rgba *rgba;   /* a version 9 file's pictures, or NULL */
     uint8_t dark[96], light[96];
     unsigned long tick;
     struct entry cache[SETS][WAYS];
@@ -424,6 +430,7 @@ static void free_handle(neuronte *n)
     free(n->ranges);
     free(n->gate);
     free(n->adv);
+    nrt_rgba_free(n->rgba);
     if (n->let) {
         free(n->let->recs);
         free(n->let->layers);
@@ -1121,7 +1128,7 @@ int neuronte_open(const void *data, size_t len, neuronte **out)
     if (len < MIN_IMAGE || memcmp(p, "NEURONTE", 8) != 0)
         return NEURONTE_ERR_FORMAT;
     ver = rd32(p + 8);
-    if (ver < 1 || (ver > 6 && ver != 8))
+    if (ver < 1 || (ver > 6 && ver != 8 && ver != 9))
         return NEURONTE_ERR_FORMAT;
     n = calloc(1, sizeof *n);
     if (!n)
@@ -1138,6 +1145,8 @@ int neuronte_open(const void *data, size_t len, neuronte **out)
         rc = adv_open(p, len, n);
     } else if (ver == 5) {
         rc = drawing_open(p, len, n);
+    } else if (ver == 9) {
+        rc = nrt_rgba_open(p, len, &n->rgba);
     } else {
         rc = tiled_open(p, len, &n->net[0]);
         n->nets = rc == NEURONTE_OK;
@@ -1291,6 +1300,8 @@ int neuronte_open_file(const char *path, neuronte **out)
         prefix = bundle_prefix(head);
     else if (got == sizeof head && (rd32(head + 8) == 4 || rd32(head + 8) == 8))
         want = adv_len(head);
+    else if (got == sizeof head && rd32(head + 8) == 9)
+        want = nrt_rgba_len(head);
     else if (got == sizeof head && rd32(head + 8) == 5) {
         prefix = drawing_prefix(head);
         whole = drawing_len;
@@ -2980,4 +2991,85 @@ int neuronte_draw_text_stroke(neuronte *n, uint32_t *pixels, int stride, int wid
     if (stroke_px < 0)
         return NEURONTE_ERR_ARG;
     return draw_text(n, pixels, stride, width, height, x, y, em_px, 0, stroke_px, text, len, color, 0);
+}
+
+/* --- RGBA pictures (version 9); see src/rgba.c ----------------------------- */
+
+int neuronte_rgba_pictures(const neuronte *n)
+{
+    return n && n->rgba ? (int)n->rgba->p : 0;
+}
+
+int neuronte_rgba_has(const neuronte *n, uint32_t scalar)
+{
+    return n && nrt_rgba_index(n->rgba, scalar) >= 0;
+}
+
+static int rgba_samples(int cell_w, int cell_h, int samples)
+{
+    int side = cell_w < cell_h ? cell_w : cell_h, s;
+    if (samples)
+        return samples;
+    s = (256 + side - 1) / side;
+    return s < 2 ? 2 : s > NEURONTE_MAX_SAMPLES ? NEURONTE_MAX_SAMPLES : s;
+}
+
+int neuronte_rgba(const neuronte *n, uint32_t scalar, int cell_w, int cell_h, int samples_per_axis,
+                  float *rgba)
+{
+    long index;
+    if (!n || !rgba || cell_w < 1 || cell_h < 1 || cell_w > NEURONTE_MAX_CELL ||
+        cell_h > NEURONTE_MAX_CELL || samples_per_axis < 0 || samples_per_axis > NEURONTE_MAX_SAMPLES)
+        return NEURONTE_ERR_ARG;
+    index = nrt_rgba_index(n->rgba, scalar);
+    if (index < 0)
+        return NEURONTE_ERR_ARG;
+    return nrt_rgba_render(n->rgba, index, cell_w, cell_h,
+                           rgba_samples(cell_w, cell_h, samples_per_axis), rgba);
+}
+
+int neuronte_draw_rgba(const neuronte *n, uint32_t *pixels, int stride, int width, int height,
+                       int x, int y, int cell_w, int cell_h, uint32_t scalar)
+{
+    float *buf;
+    int rc, i, j;
+    if (!pixels || width < 0 || height < 0 || stride < width)
+        return NEURONTE_ERR_ARG;
+    if (cell_w < 1 || cell_h < 1 || cell_w > NEURONTE_MAX_CELL || cell_h > NEURONTE_MAX_CELL)
+        return NEURONTE_ERR_ARG;
+    buf = malloc(sizeof(float) * 4 * (size_t)cell_w * (size_t)cell_h);
+    if (!buf)
+        return NEURONTE_ERR_NOMEM;
+    rc = neuronte_rgba(n, scalar, cell_w, cell_h, 0, buf);
+    if (rc != NEURONTE_OK) {
+        free(buf);
+        return rc;
+    }
+    for (j = 0; j < cell_h; j++) {
+        int py = y + j;
+        if (py < 0 || py >= height)
+            continue;
+        for (i = 0; i < cell_w; i++) {
+            int px = x + i;
+            const float *s = buf + ((size_t)j * cell_w + i) * 4;
+            uint32_t *d;
+            float da, k;
+            uint32_t out = 0;
+            int ch;
+            if (px < 0 || px >= width || s[3] <= 0)
+                continue;
+            d = pixels + (size_t)py * stride + px;
+            k = 1 - s[3];
+            for (ch = 0; ch < 3; ch++) {
+                int shift = 16 - 8 * ch;
+                float v = s[ch] * 255.0f + (float)((*d >> shift) & 255) * k;
+                out |= (uint32_t)(v > 255 ? 255 : (int)(v + 0.5f)) << shift;
+            }
+            da = s[3] * 255.0f + (float)(*d >> 24) * k;
+            out |= (uint32_t)(da > 255 ? 255 : (int)(da + 0.5f)) << 24;
+            *d = out;
+        }
+    }
+    free(buf);
+    return NEURONTE_OK;
 }

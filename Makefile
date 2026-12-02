@@ -4,14 +4,14 @@ CFLAGS ?= -O3
 NRT_CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -fPIC -Iinclude $(CPPFLAGS) $(CFLAGS)
 LDLIBS = -lm
 PYTHON ?= python3
-OBJS = build/neuronte.o build/utf8.o build/video.o build/bits.o build/cells.o
+OBJS = build/neuronte.o build/utf8.o build/video.o build/bits.o build/cells.o build/rgba.o
 
 all: build/libneuronte.a build/libneuronte.so build/neuronte-fontfile build/neuronte-cells
 
 build:
 	mkdir -p build
 
-build/%.o: src/%.c include/neuronte.h | build
+build/%.o: src/%.c include/neuronte.h src/rgba.h | build
 	$(CC) $(NRT_CFLAGS) -c -o $@ $<
 
 build/libneuronte.a: $(OBJS)
@@ -31,7 +31,7 @@ build/test_%: tests/test_%.c build/libneuronte.a
 SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=all
 build/test_cells_checked: tests/test_cells.c src/cells.c build/libneuronte.a include/neuronte_cells.h
 	$(CC) -std=c11 -Wall -Wextra -Wpedantic -Iinclude $(CPPFLAGS) -O1 -g $(SANITIZE) -o $@ \
-		tests/test_cells.c src/cells.c build/neuronte.o build/utf8.o $(LDLIBS)
+		tests/test_cells.c src/cells.c build/neuronte.o build/utf8.o build/rgba.o $(LDLIBS)
 
 # In-process decoding (src/media.c) links FFmpeg 7.1's libraries, which
 # libneuronte itself never does. It is optional: without it the player runs
@@ -58,6 +58,7 @@ test: all build/test_utf8 build/test_api build/test_cells build/test_cells_check
 	./build/test_api weights/neuronte-split-v9.nrt --full --accent --pixel
 	OPENBLAS_NUM_THREADS=1 $(PYTHON) tests/check_set.py build/libneuronte.so
 	OPENBLAS_NUM_THREADS=1 $(PYTHON) tests/check_rank.py
+	OPENBLAS_NUM_THREADS=1 $(PYTHON) tests/check_rgba.py build/libneuronte.so weights/neuronte-kilix-v1.nrt
 	./build/test_cells weights/neuronte-split-v9.nrt weights/neuronte-term-dingbat-v1.nrt build/cells-test
 	./build/test_cells_checked weights/neuronte-split-v9.nrt weights/neuronte-term-dingbat-v1.nrt build/cells-test
 	sh tests/check_setup.sh build $(TEST_THREADS)

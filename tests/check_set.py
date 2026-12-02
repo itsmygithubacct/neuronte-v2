@@ -22,6 +22,8 @@ usage: python3 tests/check_set.py build/libneuronte.so [--write-golden]
    For the faces that draw many sizes (Neuronte Sans's and Neuronte Sans
    Metric's scaled and large faces), lines of text and sheared letters
    drawn at several sizes are part of the hash.
+   For an RGBA picture file (version 9), every picture's premultiplied RGBA
+   floats at 12x12, 24x24 and 64x64 (automatic sampling) are hashed too.
    --write-golden records them instead (done once, when the set is cut).
 6. Every bundle with a list (weights/NAME.list.txt beside weights/NAME.nrt)
    was trained on exactly the characters of its list, no two lists share a
@@ -68,6 +70,10 @@ def load(path):
     lib.neuronte_advance.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
     lib.neuronte_text_width.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int]
     lib.neuronte_set_binary.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.neuronte_rgba_pictures.argtypes = [ctypes.c_void_p]
+    lib.neuronte_rgba_has.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    lib.neuronte_rgba.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                  ctypes.c_void_p]
     lib.neuronte_draw_text.argtypes = ([ctypes.c_void_p, ctypes.c_void_p] + [ctypes.c_int] * 7
                                        + [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint32])
     return lib
@@ -234,6 +240,21 @@ def pixels(lib, name):
                                                     0xFFFFFFFF, 2)
                 dig.update(f"{em}:i:{s:x}:{r};".encode() + buf.tobytes())
         entry["text_sha256"] = dig.hexdigest()
+    pictures = lib.neuronte_rgba_pictures(h)
+    if pictures > 0:
+        # Pictures sit at scalars of the file's own choosing; walk the
+        # supplementary private use planes for them and hash each one drawn.
+        found = [s for s in range(0xF0000, 0x110000) if lib.neuronte_rgba_has(h, s)]
+        if len(found) != pictures:
+            raise SystemExit(f"FAIL {name}: {pictures} pictures, {len(found)} found in U+F0000..U+10FFFF")
+        dig = hashlib.sha256()
+        for side in (12, 24, 64):
+            buf = (ctypes.c_float * (side * side * 4))()
+            for s in found:
+                r = lib.neuronte_rgba(h, s, side, side, 0, buf)
+                dig.update(f"{s:x}:{side}:{r};".encode() + bytes(buf))
+        entry["rgba_pictures"] = pictures
+        entry["rgba_sha256"] = dig.hexdigest()
     lib.neuronte_close(h)
     return entry
 

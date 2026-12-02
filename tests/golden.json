@@ -25,6 +25,13 @@
   "layers": 1,
   "nets": 9
  },
+ "neuronte-kilix-v1.nrt": {
+  "coverage_sha256": "01b9b6dcbfa8fee4aeb47235ba62a52b5cbaa6220596a9ff873b20d89a297b14",
+  "layers": 1,
+  "nets": 0,
+  "rgba_pictures": 40,
+  "rgba_sha256": "50ee8d89c436c5d3ceb46266f14f268e895df4ab30bdb55f52df681f0c4b30a7"
+ },
  "neuronte-metric-sans-large-v1.nrt": {
   "advance_sha256": "ef71b417417ffa5f85e6e06e867ae5f6358c417761b7a9a208365677195b1676",
   "coverage_sha256": "d51c9071a1a4c659247edee5e3027e13704176443acfcc797f3ff141e5822d44",
@@ -348,6 +355,12 @@
   "layers": 1,
   "list_sha256": "6b756e07305aeea6b74aa5d2fcc02985e0603617d8a4ca336b5d01fd1279d0c5",
   "nets": 104
+ },
+ "neuronte-term-marks-v1.nrt": {
+  "coverage_sha256": "40ec670da4d0c3ee802920105173074df599712e4ffb3142cddf296ca821e512",
+  "layers": 1,
+  "list_sha256": "4ca1454e15d0449bf2999b1381ac8cf97c6f8e0e455b9cb1eaf42bdb5737c53a",
+  "nets": 27
  },
  "neuronte-term-math-v1.nrt": {
   "coverage_sha256": "40ec670da4d0c3ee802920105173074df599712e4ffb3142cddf296ca821e512",

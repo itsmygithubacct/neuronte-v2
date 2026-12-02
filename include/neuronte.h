@@ -248,6 +248,26 @@ int neuronte_draw_scalar_styled(neuronte *n, uint32_t *pixels, int stride, int w
 int neuronte_coverage_styled(const neuronte *n, uint32_t scalar, int cell_w, int cell_h,
                              int samples_per_axis, unsigned style, float *coverage);
 
+/* RGBA pictures. A version 9 file draws whole colour pictures, one per
+ * scalar, into a square design cell: nothing else in it is a character,
+ * and the glyph calls draw nothing from it. A picture is drawn stretched
+ * to cell_w x cell_h.
+ *
+ * neuronte_rgba_pictures() is how many pictures the file has (0 for any
+ * other file) and neuronte_rgba_has() is 1 when scalar is one of them.
+ * neuronte_rgba() fills rgba with cell_h x cell_w x 4 premultiplied floats
+ * (R, G, B, A, each 0 .. 1, row-major, uncached). samples_per_axis 0 takes
+ * 256 / min(cell_w, cell_h) rounded up, at least 2 and at most
+ * NEURONTE_MAX_SAMPLES. A scalar that is not a picture is NEURONTE_ERR_ARG.
+ * neuronte_draw_rgba() composites the picture over pixels (0xAARRGGBB,
+ * source over, clipped to the buffer), with automatic sampling. */
+int neuronte_rgba_pictures(const neuronte *n);
+int neuronte_rgba_has(const neuronte *n, uint32_t scalar);
+int neuronte_rgba(const neuronte *n, uint32_t scalar, int cell_w, int cell_h, int samples_per_axis,
+                  float *rgba);
+int neuronte_draw_rgba(const neuronte *n, uint32_t *pixels, int stride, int width, int height,
+                       int x, int y, int cell_w, int cell_h, uint32_t scalar);
+
 /* Draw text left to right, one cell per scalar, starting at (x, y). ASCII
  * and UTF-8 give the same cells for the same scalars. Nothing is done about
  * line breaks or wide characters. Returns the number of cells, or an error. */

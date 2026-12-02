@@ -6,7 +6,7 @@ file, no glyph table and no bitmap atlas behind it. The weights are the
 font.
 
 This repository is **Neuronte 2**, the slim set: the C library and one
-packed net for each job, and nothing else. Its weights are 144 MB. The full project,
+packed net for each job, and nothing else. Its weights are 147 MB. The full project,
 with the training code, every generation of every net and the measurements
 behind them, is [Neuronte 0.1.x](https://github.com/itsmygithubacct/neuronte).
 Every net is a file of Neuronte, copied byte for byte under the same name:
@@ -16,11 +16,14 @@ which no Neuronte tag holds yet; the Neuronte Sans Metric faces and the
 wide bundles of 2.6.0 are files of Neuronte 0.1.7, as pushed on its
 branches at [0aa0a4c](https://github.com/itsmygithubacct/neuronte/tree/v0.1.7)
 (Metric) and [985c177](https://github.com/itsmygithubacct/neuronte/tree/v0.1.7)
-(wide); and every other net is a file of
+(wide); the two files of 2.7.0 (`neuronte-term-marks-v1` and
+`neuronte-kilix-v1`) are files of
+[Neuronte 0.1.8](https://github.com/itsmygithubacct/neuronte/tree/v0.1.8);
+and every other net is a file of
 [Neuronte 0.1.6](https://github.com/itsmygithubacct/neuronte/tree/v0.1.6).
-The library is 0.1.7's source (`src/neuronte.c` and `include/neuronte.h`,
-the same bytes at 0aa0a4c); every file of 2.5.1 draws with it exactly as it
-did.
+The library is 0.1.8's source (`src/neuronte.c`, `src/rgba.c`,
+`src/rgba.h` and `include/neuronte.h`, the same bytes); every file of
+2.6.0 draws with it exactly as it did.
 [CHANGES.md](CHANGES.md) lists what each version added.
 
 ![The same ten lines, 8 to 48 px, drawn by Neuronte 2.1 and by DejaVu Sans](docs/neuronte-2.1-and-dejavu.png)
@@ -59,6 +62,7 @@ hundred lines, and shows the whole of the text interface.
 | Terminal text: ASCII, accented Latin, Greek, Cyrillic, symbols, arrows, math signs, box and block characters, Braille | `neuronte-split-v9.nrt` | [split-v9](docs/neuronte-split-v9.md) |
 | 1,864 more terminal characters, in four bundles opened beside the first: more Latin and Greek letters, arrows and math operators, technical and geometric signs, dingbats | `neuronte-term-latin-v1.nrt`, `neuronte-term-math-v1.nrt`, `neuronte-term-symbol-v1.nrt`, `neuronte-term-dingbat-v1.nrt` | [more characters](#more-terminal-characters) |
 | 1,714 more terminal characters, in six bundles opened the same way: more Latin, Greek and Cyrillic letters, hexagrams, dominoes and cards, mathematical alphabets, Canadian syllabics, Lisu, Hebrew, Lao, faces and moons | `neuronte-term-letters-v1.nrt`, `neuronte-term-blocks-v1.nrt`, `neuronte-term-mathalpha-v1.nrt`, `neuronte-term-syllabics-v1.nrt`, `neuronte-term-scripts-v1.nrt`, `neuronte-term-rest-v1.nrt` | [more characters](#more-terminal-characters) |
+| 166 combining marks, Lao marks, the soft hyphen and the typographic spaces, opened the same way; a terminal draws a mark over the letter before it | `neuronte-term-marks-v1.nrt` | [more characters](#more-terminal-characters) |
 | The symbols of a terminal's own bars: one cell, two cells, and nine weather symbols in colour | `neuronte-kilix-chrome-v1.nrt`, `neuronte-kilix-chrome-v2.nrt`, `neuronte-weather-colour-v1.nrt` | [bar symbols](#symbols-for-a-terminals-bars) |
 | Desktop text, 1 to 16 px, upright: ASCII, the ellipsis and all of Latin-1 | `neuronte-ui1-v2.nrt` to `neuronte-ui16-v2.nrt` | [faces](#desktop-faces) |
 | Desktop text, 3 to 16 px, italic | `neuronte-ui3-italic-v2.nrt` to `neuronte-ui16-italic-v2.nrt` | [faces](#desktop-faces) |
@@ -70,6 +74,7 @@ hundred lines, and shows the whole of the text interface.
 | 167 colour icons | `neuronte-icon-v2.nrt` | [icon-v2][icon] |
 | The Kilix flame | `neuronte-flame-v1.nrt` | [flame-v1][flame] |
 | A mouse pointer | `neuronte-pointer-v1.nrt` | [pointer-v1][pointer] |
+| Kilix, the fire-kitten of Legend of Kilix: 40 colour pictures (four facings, ten poses) at any size | `neuronte-kilix-v1.nrt` | [pictures](#pictures) |
 | Video in a terminal | `neuronte-video-masks-v0.nrt` | [the video player](tools/neuronte-video.md) |
 | Text in programs that cannot run a net (a browser, GTK and Qt programs): TrueType files made from the desktop faces and the terminal bundles | every file above that draws text | [font files](docs/neuronte-fontfile.md) |
 
@@ -101,7 +106,10 @@ with the face's drawing in `font/`: a face may have at most 2 wrong pixels,
 none on a digit, and every advance must be exact. Today every face has 0.
 And it compares every net's pixels, over a fixed list of characters, and
 lines of text drawn by the two scalable faces, with the values recorded in
-`tests/golden.json` when this set was cut.
+`tests/golden.json` when this set was cut, and every picture of
+`neuronte-kilix-v1` at three sizes. It checks the picture calls against
+the reference in `train/rgba_ref.py` and that damaged picture files are
+refused.
 
 It writes a [cells file](docs/neuronte-cells.md), compares every entry
 with the library bit for bit, and opens some 11,000 damaged ones, once
@@ -315,8 +323,8 @@ the font files' advances against those numbers.
 
 ## More terminal characters
 
-Ten more bundles draw 3,578 characters the terminal bundle was not trained
-on. With it that is 4,919 characters. Each is a file of its own, opened
+Eleven more bundles draw 3,744 characters the terminal bundle was not
+trained on. With it that is 5,085 characters. Each is a file of its own, opened
 beside `neuronte-split-v9.nrt`; none of them draws ASCII or anything else
 split-v9 draws, and no two share a character.
 
@@ -332,9 +340,12 @@ split-v9 draws, and no two share a character.
 | `neuronte-term-syllabics-v1.nrt` | 168 Canadian syllabics | 15 nets, each passing its limits with both seeds; [card](https://github.com/itsmygithubacct/neuronte/blob/v0.1.6/weights/neuronte-term-syllabics-v1.md) |
 | `neuronte-term-scripts-v1.nrt` | The 48 characters of Lisu | 6 nets, each passing its limits with both seeds; [card](https://github.com/itsmygithubacct/neuronte/blob/v0.1.6/weights/neuronte-term-scripts-v1.md) |
 | `neuronte-term-rest-v1.nrt` | 197 characters: Hebrew letters, presentation forms and punctuation, Lao letters and vowel signs, the baht sign, faces and moon phases in one colour | 26 nets, each passing its limits with both seeds; [card](https://github.com/itsmygithubacct/neuronte/blob/v0.1.6/weights/neuronte-term-rest-v1.md) |
+| `neuronte-term-marks-v1.nrt` (2.7.0) | 166 characters: the combining diacritical marks U+0300 to U+036F less U+0360 to U+0363, the Lao vowel signs and tone marks, four raised modifier letters, the soft hyphen, the typographic spaces and annotation characters (drawn blank), and 19 signs | 26 group nets and one blank net; U+0360 to U+0363 failed the gates twice and are left untrained; [card](https://github.com/itsmygithubacct/neuronte/blob/v0.1.8/weights/neuronte-term-marks-v1.md) |
 
-A program opens the eleven files and, for each character, draws with the
-first whose `neuronte_untrained(handle, character)` is 0:
+A program opens the twelve files and, for each character, draws with the
+first whose `neuronte_untrained(handle, character)` is 0 (a combining mark
+of `neuronte-term-marks-v1` goes over the letter before it, in that
+letter's cell; [its card](https://github.com/itsmygithubacct/neuronte/blob/v0.1.8/weights/neuronte-term-marks-v1.md) says where):
 
 ```c
 static neuronte *pick(neuronte **bundle, int count, uint32_t character) {
@@ -361,6 +372,28 @@ and a half that failed again was left out, so every net in them passed;
 their limits were amended while the nets were scored, and each card says
 how. Four letters, U+1DB4 to U+1DB7, were left out that way. Each card says which limit each net missed and by how much. The
 drawings are the project's own; no font file was read to make them.
+
+## Pictures
+
+`neuronte-kilix-v1.nrt` (2.7.0) is not a font: it draws 40 colour
+pictures of Kilix, four facings of ten poses each, at scalars U+F0000 +
+10 x facing + pose, at any square size. It is a file of version 9, and
+the library's picture calls draw it; the glyph calls draw nothing from it,
+and the font files and cells files leave it out.
+
+```c
+int count = neuronte_rgba_pictures(n);           /* 40 */
+neuronte_draw_rgba(n, pixels, stride, width, height,
+                   x, y, 48, 48, 0xF0000 + 10 * 2 + 1); /* facing right, walking */
+```
+
+`neuronte_rgba()` gives the premultiplied RGBA floats instead, and
+`make test` checks them against the reference in `train/rgba_ref.py` and
+checks that damaged copies are refused. Its mean absolute error against the
+poses is 1.48 at 12 px and 4.75 at 128 px, where the game's own 64 px frames
+resampled with Lanczos give 5.05 and 11.12. It is trained on the Kilix art
+of Legend of Kilix, which its copyright holder released under MIT; see
+[its card](https://github.com/itsmygithubacct/neuronte/blob/v0.1.8/weights/neuronte-kilix-v1.md) and [PROVENANCE.md](PROVENANCE.md).
 
 ## Symbols for a terminal's bars
 
