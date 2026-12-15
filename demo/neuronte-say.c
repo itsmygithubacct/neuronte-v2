@@ -1,16 +1,18 @@
 /* neuronte-say: draw a line of text with a Neuronte desktop face and show
  * it in the terminal, two pixel rows to a line of half blocks.
  *
- *   neuronte-say [-s SIZE] [-b] [-i] [-o OUT.pgm] [-d WEIGHTS_DIR] TEXT...
+ *   neuronte-say [-s SIZE] [-b] [-i | --atlas FAMILY] [-o OUT.pgm] [-d WEIGHTS_DIR] TEXT...
  *
  * SIZE is the em in pixels, 1 to 128 (default 16). Sizes to 16 use that
  * size's own net and sizes 17 to 32 one scalable net; both draw black and
  * white. Larger sizes use the large net and draw with grey edges, which
  * the terminal shows cut at half. -b is bold, -i italic (3 to 32; from 17
  * the upright letters sheared as they are drawn). -o also writes the pixels as a PGM
- * image. The faces hold printable ASCII and the ellipsis. MIT licence. */
+ * image. --atlas selects a Regular face from atlas/weights, with
+ * fractional advances at every size. MIT licence. */
 #include "neuronte.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,13 +24,33 @@ static int ink(const uint32_t *px, int w, int h, int x, int y)
     return (px[(size_t)y * w + x] & 0xFF) < 128;
 }
 
+/* The catalogue's short names map directly to the drawing filenames. */
+static int atlas_path(char *path, size_t cap, const char *dir, const char *family)
+{
+    char name[64];
+    size_t i;
+    int n;
+    if (!*family || strlen(family) >= sizeof name)
+        return 0;
+    for (i = 0; family[i]; i++) {
+        unsigned char c = (unsigned char)family[i];
+        if (!isalnum(c))
+            return 0;
+        name[i] = (char)tolower(c);
+    }
+    name[i] = '\0';
+    n = snprintf(path, cap, "%s/neuronte-atlas-%s-v1.nrt", dir, name);
+    return n > 0 && (size_t)n < cap;
+}
+
 int main(int argc, char **argv)
 {
-    const char *dir = "weights", *out = NULL;
+    const char *dir = NULL, *out = NULL, *atlas = NULL;
     char path[1024], text[4096];
     int em = 16, bold = 0, italic = 0, i, w, h, x, y, top, bottom, rc;
     size_t len = 0;
-    uint32_t *px;
+    int status = 1;
+    uint32_t *px = NULL;
     neuronte *face, *slant = NULL;
 
     for (i = 1; i < argc && argv[i][0] == '-' && argv[i][1]; i++) {
@@ -42,15 +64,20 @@ int main(int argc, char **argv)
             out = argv[++i];
         else if (!strcmp(argv[i], "-d") && i + 1 < argc)
             dir = argv[++i];
-        else if (!strcmp(argv[i], "--")) {
+        else if (!strcmp(argv[i], "--atlas")) {
+            if (++i == argc)
+                break;
+            atlas = argv[i];
+        } else if (!strcmp(argv[i], "--")) {
             i++;
             break;
         } else
             break;
     }
-    if (i >= argc || em < 1 || em > 128 || (italic && (em < 3 || em > 32))) {
-        fprintf(stderr, "usage: %s [-s SIZE] [-b] [-i] [-o OUT.pgm] [-d WEIGHTS_DIR] TEXT...\n"
-                        "SIZE is 1 to 128; italic is 3 to 32\n", argv[0]);
+    if (i >= argc || em < 1 || em > 128 || (italic && (atlas || em < 3 || em > 32))) {
+        fprintf(stderr, "usage: %s [-s SIZE] [-b] [-i | --atlas FAMILY] [-o OUT.pgm] [-d WEIGHTS_DIR] TEXT...\n"
+                        "SIZE is 1 to 128. Italic applies to the base faces at 3 to 32.\n"
+                        "Use a short Atlas name such as Belfry, Shinobi or Sundown.\n", argv[0]);
         return 2;
     }
     text[0] = 0;
@@ -66,7 +93,14 @@ int main(int argc, char **argv)
         len += n;
     }
 
-    if (em <= 16)
+    if (!dir)
+        dir = atlas ? "atlas/weights" : "weights";
+    if (atlas) {
+        if (!atlas_path(path, sizeof path, dir, atlas)) {
+            fprintf(stderr, "Invalid Atlas family or weights path. See atlas/CATALOGUE.md.\n");
+            return 2;
+        }
+    } else if (em <= 16)
         snprintf(path, sizeof path, "%s/neuronte-ui%d%s-v2.nrt", dir, em, italic ? "-italic" : "");
     else if (em <= 32)
         snprintf(path, sizeof path, "%s/neuronte-ui-scaled-latin1-v1.nrt", dir);
@@ -77,7 +111,17 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: cannot open (%d). Run from the top of the tree or pass -d.\n", path, rc);
         return 1;
     }
-    if (em <= 32)
+    if (atlas) {
+        size_t off = 0;
+        while (off < len) {
+            uint32_t scalar;
+            off += neuronte_utf8_decode(text + off, len - off, &scalar);
+            if (neuronte_untrained(face, scalar)) {
+                fprintf(stderr, "%s has no glyph for U+%04X\n", atlas, (unsigned)scalar);
+                goto done;
+            }
+        }
+    } else if (em <= 32)
         neuronte_set_binary(face, 1);
     if (italic && em > 16) {
         /* The scalable net has no italic of its own: its letters are sheared,
@@ -86,17 +130,23 @@ int main(int argc, char **argv)
         rc = neuronte_open_file(path, &slant);
         if (rc != NEURONTE_OK) {
             fprintf(stderr, "%s: cannot open (%d)\n", path, rc);
-            return 1;
+            goto done;
         }
     }
 
     /* Each letter's cell is em wide and two em high; leave an em at the right
      * for the last cell and for an italic's lean. */
-    w = neuronte_text_width(slant ? slant : face, text, len, bold, em) + em + 2;
+    w = atlas ? neuronte_text_width_exact(face, text, len, bold, em)
+              : neuronte_text_width(slant ? slant : face, text, len, bold, em);
+    if (w < 0) {
+        fprintf(stderr, "cannot measure the text\n");
+        goto done;
+    }
+    w += em + 2;
     h = 2 * em;
     if (w < 1 || (px = malloc((size_t)w * h * sizeof *px)) == NULL) {
         fprintf(stderr, "cannot lay out the text\n");
-        return 1;
+        goto done;
     }
     for (i = 0; i < w * h; i++)
         px[i] = 0xFFFFFFFFu;
@@ -112,11 +162,13 @@ int main(int argc, char **argv)
                                              NEURONTE_STYLE_ITALIC | (bold ? NEURONTE_STYLE_BOLD : 0));
             pen += neuronte_advance(slant, c, bold, em);
         }
-    } else
+    } else if (atlas)
+        rc = neuronte_draw_text_exact(face, px, w, w, h, 1, 0, em, bold, text, len, 0xFF000000u);
+    else
         rc = neuronte_draw_text(face, px, w, w, h, 1, 0, em, bold, text, len, 0xFF000000u);
     if (rc < 0) {
         fprintf(stderr, "draw failed (%d)\n", rc);
-        return 1;
+        goto done;
     }
 
     /* Keep the rows that hold ink. */
@@ -154,7 +206,7 @@ int main(int argc, char **argv)
         FILE *f = fopen(out, "wb");
         if (!f) {
             perror(out);
-            return 1;
+            goto done;
         }
         fprintf(f, "P5\n%d %d\n255\n", rc, bottom - top + 1);
         for (y = top; y <= bottom; y++)
@@ -162,12 +214,14 @@ int main(int argc, char **argv)
                 fputc((int)(px[(size_t)y * w + x] & 0xFF), f);
         if (fclose(f) != 0) {
             perror(out);
-            return 1;
+            goto done;
         }
     }
+    status = 0;
+done:
     free(px);
     neuronte_close(face);
     if (slant)
         neuronte_close(slant);
-    return 0;
+    return status;
 }

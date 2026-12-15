@@ -20,6 +20,29 @@ build/libneuronte.a: $(OBJS)
 build/libneuronte.so: $(OBJS)
 	$(CC) $(LDFLAGS) -shared -o $@ $^ $(LDLIBS)
 
+# The full Bonanza drawing needs a larger per-bundle limit. Only this
+# library opts in. The regular library, tools and setup keep the stock limit.
+build/neuronte-48.o: src/neuronte.c include/neuronte.h src/rgba.h | build
+	$(CC) $(NRT_CFLAGS) -DNEURONTE_LARGE_DRAWING_BUNDLE -c -o $@ $<
+
+build/libneuronte-48.so: build/neuronte-48.o $(filter-out build/neuronte.o,$(OBJS))
+	$(CC) $(LDFLAGS) -shared -o $@ $^ $(LDLIBS)
+
+atlas: build/libneuronte.so build/libneuronte-48.so
+	$(PYTHON) -B atlas/build.py
+
+test-drawing-limit: build/libneuronte.so build/libneuronte-48.so
+	$(PYTHON) -B tests/check_drawing_limit.py $^
+
+test-atlas-runtime: test-drawing-limit build/neuronte-say
+	$(PYTHON) -B atlas/tests/test_collection.py build/libneuronte.so build/libneuronte-48.so build/neuronte-say
+
+test-atlas: atlas test-atlas-runtime
+	$(PYTHON) -B atlas/tests/test_cli.py build/atlas/bin/neuronte-atlas --tmp build --library build/libneuronte.so
+	$(PYTHON) -B atlas/tests/test_extended.py build/atlas --library build/libneuronte.so
+
+.PHONY: atlas test-drawing-limit test-atlas-runtime test-atlas
+
 build/cells.o: include/neuronte_cells.h
 
 build/test_%: tests/test_%.c build/libneuronte.a
@@ -46,14 +69,16 @@ media: build/libneuronte-media.so
 build/libneuronte-media.so: src/media.c include/neuronte_media.h | build
 	$(CC) $(NRT_CFLAGS) $(MEDIA_CFLAGS) $(LDFLAGS) -shared -o $@ $< $(MEDIA_LIBS) -pthread -lm
 
-# The whole shipped set: checksums, every face against its drawing, and every
+test: test-core test-atlas-runtime
+
+# The base set: checksums, every face against its drawing, and every
 # packed file's pixels against tests/golden.json.
 # Then the font files: neuronte-setup makes them through its steps
 # (tests/check_setup.sh), the generator makes them a second time with another
 # number of threads, and tests/check_fontfile.py reads both and compares
 # their bytes with tests/fontfile-golden.txt.
 TEST_THREADS ?= 2
-test: all build/test_utf8 build/test_api build/test_cells build/test_cells_checked
+test-core: all build/test_utf8 build/test_api build/test_cells build/test_cells_checked
 	./build/test_utf8
 	./build/test_api weights/neuronte-split-v9.nrt --full --accent --pixel
 	OPENBLAS_NUM_THREADS=1 $(PYTHON) tests/check_set.py build/libneuronte.so
@@ -111,7 +136,12 @@ demo: build/neuronte-say
 	./build/neuronte-say -s 20 -i "One net draws 17 to 32 px."
 	./build/neuronte-say -s 24 "Neural nets as a font"
 
+demo-atlas: build/neuronte-say
+	./build/neuronte-say --atlas Belfry -s 24 "Gothic"
+	./build/neuronte-say --atlas Shinobi -s 24 "Ninja"
+	./build/neuronte-say --atlas Sundown -s 24 "West"
+
 clean:
 	rm -rf build
 
-.PHONY: all media test demo clean install-setup
+.PHONY: all media test test-core demo demo-atlas clean install-setup

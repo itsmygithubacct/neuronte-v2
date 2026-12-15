@@ -1,5 +1,16 @@
 # Changes
 
+## Unreleased
+
+- Add [Atlas 1.0.0](atlas/README.md) with 48 native drawings, 48 TrueType
+  fonts and 48 WOFF2 files. All standard drawings also work with v2.7.0.
+- Select a face by name with `build/neuronte-say --atlas Shinobi "Ninja"`.
+  Run `make demo-atlas` to try three families or `make atlas` for the
+  portable gallery, studio, command and installer.
+- Add a separate 48 MiB reader for full Bonanza. The standard library
+  keeps its 32 MiB limit. The 107 original drawings, the nine generated
+  system fonts and their reference checksums stay unchanged.
+
 ## 2.7.0
 
 Every file of 2.6.0 is still here byte for byte and draws the same pixels

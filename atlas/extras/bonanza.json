@@ -1,0 +1,16 @@
+{
+  "name": "Bonanza",
+  "version": "1.0.0",
+  "model": "extras/neuronte-atlas-bonanza-full-v1.nrt",
+  "weights_sha256": "5f21629c9a6202b6ac319f17fe8067483464a551d1a935808463ff47561c65fc",
+  "standard_sha256": "f6ae6e4b831d54029842a8a5686ae19300511756e682453eff06aa9883fe3d63",
+  "full_member_bytes": 39304916,
+  "standard_member_bytes": 33427368,
+  "full_networks": 107,
+  "standard_networks": 91,
+  "full_revisions": 48,
+  "standard_revisions": 15,
+  "characters": 410,
+  "mean_native_error": 0.0008647,
+  "maximum_glyph_mean_error": 0.002118
+}

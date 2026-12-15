@@ -1,5 +1,26 @@
 # The shipped files
 
+## Atlas 1.0.0
+
+The Atlas font files are byte-for-byte copies from the
+[training repository at 3fa2efb0](https://github.com/itsmygithubacct/neuronte/tree/3fa2efb05f2c520b488ca48e8b1e29b123acc5ea/atlas).
+The [catalogue](atlas/catalogue.json) lists every family, character, path
+and SHA-256 digest. The [full Bonanza record](atlas/extras/bonanza.json)
+identifies the optional drawing. Together the 145 font files occupy
+699,283,884 bytes.
+
+| Format | Files | Bytes |
+| --- | ---: | ---: |
+| [Standard native drawings](atlas/weights/) | 48 | 650,539,876 |
+| [Full Bonanza](atlas/extras/) | 1 | 39,308,260 |
+| [TrueType](atlas/fonts/) | 48 | 6,282,356 |
+| [WOFF2](atlas/web/) | 48 | 3,153,392 |
+
+The sizes here include each drawing's directory and advances. The
+[reader limits](atlas/extras/README.md) apply to the members inside it.
+
+## Base set
+
 127 files, 147,098,374 bytes. Every file is a file of Neuronte, copied byte for byte under the same name: the three files marked 2.7.0 are files of [Neuronte 0.1.8](https://github.com/itsmygithubacct/neuronte/tree/v0.1.8), each checked against 0.1.8's `weights/SHA256SUMS` (the list of `neuronte-term-marks-v1` is 0.1.8's file too; Neuronte's sums do not list it); the 58 files marked 2.6.0 (the 48 faces of Neuronte Sans Metric and the five wide bundles with their lists) are files of Neuronte 0.1.7, as pushed on its branches `work/neuronte-metric-sans` at [0aa0a4c](https://github.com/itsmygithubacct/neuronte/tree/v0.1.7) and `work/neuronte-wide` at [985c177](https://github.com/itsmygithubacct/neuronte/tree/v0.1.7), each checked against 0.1.7's `weights/SHA256SUMS`; the 33 desktop faces marked 2.5.0 are files of Neuronte at commit [bfd0a2d](https://github.com/itsmygithubacct/neuronte/tree/bfd0a2d066161eaa5abeae9747e151ff345702ef) (branch `work/neuronte-latin1-faces`; no Neuronte tag holds them yet), and every other file is a file of [Neuronte 0.1.6](https://github.com/itsmygithubacct/neuronte/tree/v0.1.6). Each 2.5.0 face is the file it replaces (the ASCII-only `-v1` face of the same size, `neuronte-ui-scaled-latin1-v0` with its italic advances `-v0`, and `neuronte-ui-large-latin1-v1`) with nets for the rest of Latin-1 added beside its unchanged nets. Of the others, all but the eighteen marked 2.4.0 are also files of 0.1.5, and all but those and the eight marked 2.3.0 are files of 0.1.4. The four bundles marked 2.3.0 are opened beside the terminal bundle, each with the list of the characters it was trained on; so are the six terminal bundles marked 2.4.0. The three bar bundles marked 2.4.0 are for a terminal's own bars. The three desktop files for 17 px and up do the work of 33 files of 0.1.2, as the three of 2.1.1 they replace did, and the terminal bundle marked 2.2.0 takes the place of `neuronte-split-v8.nrt`. The last column is the file of 0.1.1 that did the same job.
 
 | Job | File | Bytes | SHA-256 | In 0.1.1 |

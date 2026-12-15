@@ -91,6 +91,11 @@
 #define COLOUR_FIXED 420
 #define MAX_E 65536
 #define MAX_MEMBER (32u * 1024u * 1024u) /* a wide colour net, plus its edge table */
+#ifdef NEURONTE_LARGE_DRAWING_BUNDLE
+#define MAX_DRAWING_BUNDLE (48u * 1024u * 1024u)
+#else
+#define MAX_DRAWING_BUNDLE MAX_MEMBER
+#endif
 #define TILED_HEAD 32
 #define LETTERS_HEAD 20
 #define MAX_TILE_AXIS 16 /* columns, and rows, of a tiled net */
@@ -1048,10 +1053,18 @@ static size_t drawing_prefix(const unsigned char *p)
 static size_t drawing_len(const unsigned char *p)
 {
     size_t total = drawing_prefix(p), i;
+    int large = 0;
     for (i = 0; total && i < rd32(p + 12); i++) {
         uint32_t off = rd32(p + DRAWING_HEAD + 8 * i), len = rd32(p + DRAWING_HEAD + 8 * i + 4);
-        if (off != total || len < MIN_IMAGE || len > MAX_MEMBER)
+        if (off != total || len < MIN_IMAGE || len > MAX_DRAWING_BUNDLE)
             return 0;
+        /* A drawing holds at most one bundle. Only the directory is
+         * available here. Check the member version in drawing_open. */
+        if (len > MAX_MEMBER) {
+            if (large)
+                return 0;
+            large = 1;
+        }
         total += len;
     }
     return total;
@@ -1075,6 +1088,10 @@ static int drawing_open(const unsigned char *p, size_t len, neuronte *n)
         if (memcmp(m, "NEURONTE", 8) != 0)
             return NEURONTE_ERR_FORMAT;
         ver = rd32(m + 8);
+#ifdef NEURONTE_LARGE_DRAWING_BUNDLE
+        if (ml > MAX_MEMBER && ver != 2)
+            return NEURONTE_ERR_FORMAT;
+#endif
         if (bundled && ver != 4 && ver != 7 && ver != 8)
             return NEURONTE_ERR_FORMAT; /* nets beside a bundle's */
         switch (ver) {

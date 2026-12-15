@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Neuronte Atlas · Type tester</title>
+<link rel="icon" href="data:,">
+<style>
+__WEB__
+__STYLE__
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 29V3h6l14 17V3h5v26h-6L6 12v17zM30 3h2v26h-2z"/></svg> Neuronte <small>v2</small></div>
+    <nav class="actions" aria-label="Resources">
+      <a href="./README.md">Guide</a>
+      <a href="./Neuronte-Atlas.pdf">Specimen PDF</a>
+      <button id="theme" type="button" aria-pressed="false">Night</button>
+    </nav>
+  </div>
+  <div class="hero">
+    <div>
+      <div class="eyebrow" id="edition">Atlas 01</div>
+      <h1>Type <em>Atlas</em></h1>
+      <p>Type a line to compare every family. Open a specimen to explore its characters and download the files.</p>
+    </div>
+    <div class="tiles" id="tiles" aria-label="Featured families"></div>
+  </div>
+</header>
+<main>
+  <div class="form">
+    <div id="previews">
+      <svg class="pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 13-13 5 5L9 20l-6 1zM14 5l5 5M3 21h18"/></svg>
+      <input id="preview" aria-label="Text to preview in every family" spellcheck="false" autocomplete="off" placeholder="Type your own sample…" maxlength="96">
+      <button id="clear" title="Restore the individual samples" aria-label="Clear sample text" hidden>×</button>
+    </div>
+    <label class="slider">Size <input id="size" type="range" min="12" max="124" value="61" step="1"><output id="px" for="size">61 px</output></label>
+    <button class="pill" id="upper" aria-pressed="false" title="Set the sample in capitals">ABC</button>
+  </div>
+  <p class="warning" id="warn" role="status" hidden></p>
+  <div class="toolbar">
+    <input type="search" autocomplete="off" class="field" placeholder="Search styles…" aria-label="Search for a style or name" id="find">
+    <select id="group" aria-label="Collection section"><option value="all">All collections</option></select>
+    <button id="stars" class="pill" aria-pressed="false">☆ Saved <span id="total">0</span></button>
+    <button id="save" class="pill" hidden>Export list</button>
+    <button id="reset">Reset</button>
+    <span id="count" role="status" class="count"></span>
+  </div>
+  <section id="grid" aria-label="Type specimens"></section>
+  <p id="empty" hidden>No matches. Try another style or reset the filters.</p>
+</main>
+<noscript>Enable JavaScript to use the live type tester, or open <a href="./Neuronte-Atlas.pdf">the PDF specimen</a>.</noscript>
+<footer>
+  <div class="attribution">
+    <div><span class="foot">Neuronte Atlas</span> &nbsp; · &nbsp; 1.0 &nbsp; · &nbsp; Offline collection</div>
+    <div><a href="./Neuronte-Atlas.png">Native sheet</a><a href="./CATALOGUE.md">Catalogue</a><a href="./web/atlas.css">CSS</a><a href="./PROVENANCE.md">Sources</a></div>
+  </div>
+</footer>
+<dialog id="dialog" aria-labelledby="dname">
+  <div class="dlg-actions">
+    <div class="dlg-title"><span class="id" id="did"></span><h2 id="dname"></h2><span id="dstyle"></span></div>
+    <div class="buttons">
+      <button class="star" id="dstar" aria-label="Save this family">☆</button>
+      <button id="prev" title="Previous family" aria-label="Previous family">←</button>
+      <button id="next" title="Next family" aria-label="Next family">→</button>
+      <button id="close" aria-label="Close specimen" autofocus>×</button>
+    </div>
+  </div>
+  <div class="dialog-body">
+    <input class="field" id="edit" aria-label="Specimen text" maxlength="140" autocomplete="off" spellcheck="false">
+    <p class="warning" id="detailwarn" role="status" hidden></p>
+    <div id="display"></div>
+    <div class="row labels">
+      <div class="hint" id="dhint"></div>
+      <div class="downloads">
+        <a class="download main" id="ttf" download title="Desktop font">TTF ↓</a>
+        <a class="download" id="woff2" download title="Web font">WOFF2 ↓</a>
+        <a class="download" id="model" download title="Native Neuronte model">NRT ↓</a>
+      </div>
+    </div>
+    <div id="alphabet"></div>
+    <span class="section-k" id="usage">Render with Neuronte v2</span>
+    <div class="cmd" id="cmd"></div>
+    <details id="full" hidden>
+      <summary>Full Bonanza drawing · 48 MiB reader</summary>
+      <p class="hint">The preview uses the standard drawing. The full native version adds refinements to 33 characters. Use the optional reader on Linux x86-64.</p>
+      <div class="cmd" id="fullcmd"></div>
+      <div class="downloads">
+        <a class="download" id="largeModel" download>Full NRT ↓</a>
+        <a id="reader">Reader guide</a>
+      </div>
+    </details>
+    <details id="inventory">
+      <summary id="invlabel"></summary>
+      <div id="glyphs"></div>
+    </details>
+  </div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script type="application/json" id="collection">__DATA__</script>
+<script>
+__SCRIPT__
+</script>
+</body>
+</html>

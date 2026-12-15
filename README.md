@@ -1,15 +1,19 @@
 # Neuronte
 
-Neuronte is a font made of small neural nets. You give it a character and
-it writes that character's pixels into a buffer you own. There is no font
-file, no glyph table and no bitmap atlas behind it. The weights are the
-font.
+Neuronte draws characters with small neural nets. The C library writes
+pixels into a buffer you own. Its native renderer reads the weights directly.
 
-This repository is **Neuronte 2**, the slim set: the C library and one
-packed net for each job, and nothing else. Its weights are 147 MB. The full project,
+**[Neuronte Atlas](atlas/README.md)** adds 48 families, each with 410 Latin
+characters and symbols. Try [the specimen book](atlas/Neuronte-Atlas.pdf)
+or browse [all 48 styles](atlas/CATALOGUE.md). Native drawings, desktop
+TrueType files and web fonts are included for offline use.
+
+This repository is **Neuronte 2**. The base set in `weights/` is 147 MB.
+The optional Atlas collection is separate under `atlas/` and adds about
+701 MB to a full checkout. The full project,
 with the training code, every generation of every net and the measurements
 behind them, is [Neuronte 0.1.x](https://github.com/itsmygithubacct/neuronte).
-Every net is a file of Neuronte, copied byte for byte under the same name:
+Every base net is a file of Neuronte, copied byte for byte under the same name:
 the 33 desktop faces of 2.5.0 are files of Neuronte at commit
 [bfd0a2d](https://github.com/itsmygithubacct/neuronte/tree/bfd0a2d066161eaa5abeae9747e151ff345702ef),
 which no Neuronte tag holds yet; the Neuronte Sans Metric faces and the
@@ -21,9 +25,8 @@ branches at [0aa0a4c](https://github.com/itsmygithubacct/neuronte/tree/v0.1.7)
 [Neuronte 0.1.8](https://github.com/itsmygithubacct/neuronte/tree/v0.1.8);
 and every other net is a file of
 [Neuronte 0.1.6](https://github.com/itsmygithubacct/neuronte/tree/v0.1.6).
-The library is 0.1.8's source (`src/neuronte.c`, `src/rgba.c`,
-`src/rgba.h` and `include/neuronte.h`, the same bytes); every file of
-2.6.0 draws with it exactly as it did.
+The library uses 0.1.8's API and the [Atlas-compatible reader](https://github.com/itsmygithubacct/neuronte/blob/3fa2efb05f2c520b488ca48e8b1e29b123acc5ea/src/neuronte.c).
+The standard build retains the 32 MiB drawing member limit.
 [CHANGES.md](CHANGES.md) lists what each version added.
 
 ![The same ten lines, 8 to 48 px, drawn by Neuronte 2.1 and by DejaVu Sans](docs/neuronte-2.1-and-dejavu.png)
@@ -52,13 +55,59 @@ the desktop faces. Then draw your own:
 ```
 
 Sizes from 1 to 16 use that size's own net, 17 to 32 one scalable net, and
-larger sizes another. The source is [`demo/neuronte-say.c`](demo/neuronte-say.c), about a
-hundred lines, and shows the whole of the text interface.
+larger sizes another. See [`demo/neuronte-say.c`](demo/neuronte-say.c) for
+examples of measuring and drawing text.
+
+## Try Atlas
+
+From the repository root, use the C demo to draw a line in the terminal.
+Family names are case insensitive. The optional `-d` flag selects another
+directory of Atlas drawings.
+
+```sh
+make demo-atlas
+./build/neuronte-say --atlas Belfry -s 24 "Gothic"
+./build/neuronte-say --atlas Shinobi -s 24 "Ninja"
+./build/neuronte-say --atlas Sundown -s 24 "West"
+```
+
+For a desktop program, install the [TrueType files](atlas/fonts/) you want.
+For a website, use [atlas.css](atlas/web/atlas.css) and the matching WOFF2
+files. A native client can open any [standard drawing](atlas/weights/) with
+`neuronte_open_file()`. See the [C example](atlas/examples/atlas.c).
+
+On Linux, `make atlas` uses Python 3.10 or newer to make a portable package
+with an offline gallery, PNG renderer, studio and per-user installer.
+It also builds a separate reader for the [larger Bonanza drawing](atlas/extras/README.md).
+The [Atlas guide](atlas/README.md) covers installation and testing.
+
+```sh
+make atlas
+build/atlas/bin/neuronte-atlas --list
+build/atlas/bin/neuronte-atlas --gallery
+build/atlas/bin/neuronte-atlas --extended --studio Bonanza
+```
+
+### Smaller checkout
+
+To download just the base project, use a partial clone with sparse
+checkout. A full clone already contains both sets.
+
+```sh
+git clone --filter=blob:none --sparse --depth=1 https://github.com/itsmygithubacct/neuronte-v2
+cd neuronte-v2
+git sparse-checkout set LICENSES bench demo docs font include src system tests tools train weights
+make
+make test-core
+```
+
+Run `git sparse-checkout add atlas` to obtain the collection later.
 
 ## What it draws
 
 | Job | File | In depth |
 |---|---|---|
+| 48 Atlas families for titles, lettering, terminals and body text | `atlas/weights/neuronte-atlas-*-v1.nrt` | [Atlas](#try-atlas) |
 | Terminal text: ASCII, accented Latin, Greek, Cyrillic, symbols, arrows, math signs, box and block characters, Braille | `neuronte-split-v9.nrt` | [split-v9](docs/neuronte-split-v9.md) |
 | 1,864 more terminal characters, in four bundles opened beside the first: more Latin and Greek letters, arrows and math operators, technical and geometric signs, dingbats | `neuronte-term-latin-v1.nrt`, `neuronte-term-math-v1.nrt`, `neuronte-term-symbol-v1.nrt`, `neuronte-term-dingbat-v1.nrt` | [more characters](#more-terminal-characters) |
 | 1,714 more terminal characters, in six bundles opened the same way: more Latin, Greek and Cyrillic letters, hexagrams, dominoes and cards, mathematical alphabets, Canadian syllabics, Lisu, Hebrew, Lao, faces and moons | `neuronte-term-letters-v1.nrt`, `neuronte-term-blocks-v1.nrt`, `neuronte-term-mathalpha-v1.nrt`, `neuronte-term-syllabics-v1.nrt`, `neuronte-term-scripts-v1.nrt`, `neuronte-term-rest-v1.nrt` | [more characters](#more-terminal-characters) |
@@ -96,10 +145,16 @@ It needs a C compiler and `make`. The check also needs Python 3 with NumPy.
 ```sh
 make          # build/libneuronte.so, build/libneuronte.a, build/neuronte-fontfile and build/neuronte-cells
 make demo     # draws four lines of text in the terminal
-make test     # checks every shipped file
+make test     # base checks and the Atlas runtime tests
+make test-atlas  # also exercise the portable Atlas package
 ```
 
-`make test` does four things. It verifies every checksum. It checks the
+`make test` runs `make test-core` and `make test-atlas-runtime`. The Atlas
+checks verify all 145 font files, run the C demo for each family and draw
+all 20,090 character entries, including the full Bonanza drawing.
+`make test-atlas` also needs Pillow for PNG comparisons.
+
+`make test-core` verifies the base checksums. It checks the
 packed text mask calls against a pixel loop. It draws every desktop face
 from 1 to 16 px at its size, regular and bold, and compares each letter
 with the face's drawing in `font/`: a face may have at most 2 wrong pixels,
@@ -168,6 +223,9 @@ is a copy. Do not share one handle between threads without a lock. The
 themes, coverage without drawing, and loading weights from memory.
 
 ## Font files for other programs
+
+Atlas supplies its own [desktop](atlas/fonts/) and [web](atlas/web/) exports.
+The setup steps below continue to generate the original nine system fonts.
 
 A browser or a GTK or Qt program takes its text from fontconfig and
 FreeType and cannot run a net. `build/neuronte-fontfile` writes what the

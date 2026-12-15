@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Browse or render Neuronte Atlas families on the local workstation."""
+
+import argparse
+import ctypes as ct
+import hashlib
+import json
+import os
+import struct
+import sys
+import unicodedata
+import webbrowser
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE = Path.home() / ".local/gpu_terminal"
+LIBRARIES = [
+    ROOT / "lib/libneuronte.so",
+    BASE / "runtimes/neuronte-v2/2.7.0/build/libneuronte.so",
+    BASE / "sources/neuronte/build/libneuronte.so",
+]
+
+
+def library(path):
+    if not path:
+        path = os.getenv("NEURONTE_LIBRARY") or next(
+            (p for p in LIBRARIES if p.is_file()), "libneuronte.so"
+        )
+    try:
+        l = ct.CDLL(str(path))
+    except OSError as e:
+        raise ValueError(
+            f"Cannot load {path}. Supply --library with a Neuronte v2.7 shared library."
+        ) from e
+    H, I, C, U, Z = ct.c_void_p, ct.c_int, ct.c_char_p, ct.c_uint32, ct.c_size_t
+    for name, ret, args in [
+        ("open_file", I, [C, ct.POINTER(H)]),
+        ("close", None, [H]),
+        ("advances", I, [H]),
+        ("untrained", I, [H, U]),
+        ("text_width_exact", I, [H, C, Z, I, I]),
+        ("draw_text_exact", I, [H, ct.POINTER(U), I, I, I, I, I, I, I, C, Z, U]),
+    ]:
+        func = getattr(l, "neuronte_" + name)
+        func.argtypes = args
+        func.restype = ret
+    return l
+
+
+def inspect_file(rel, digest):
+    path = ROOT / rel
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("File missing or modified: " + str(path))
+    return path
+
+
+def select_extended(faces, library_path):
+    """Select one full-size NRT drawing and the isolated opt-in reader."""
+    root = ROOT / "extras"
+    if not (root / "extended.json").is_file():
+        raise ValueError("This copy does not contain the optional 48 MiB reader.")
+    info = json.loads((root / "extended.json").read_text())
+    name = info["name"]
+    original = find(faces, name)
+    if name != "Bonanza" or original["weights_sha256"] != info["standard_sha256"]:
+        raise ValueError("Extension and collection have different model versions.")
+    standard = dict(original, networks=info["standard_networks"])
+    original.update(
+        model=info["model"],
+        weights_sha256=info["weights_sha256"],
+        extended=True,
+        networks=info["full_networks"],
+        standard=standard,
+    )
+    explicit = library_path or os.getenv("NEURONTE_ATLAS_48_LIBRARY")
+    if explicit:
+        return explicit
+    return inspect_file(info["library"], info["library_sha256"])
+
+
+def load(lib, face):
+    path = inspect_file(face["model"], face["weights_sha256"])
+    handle = ct.c_void_p()
+    rc = lib.neuronte_open_file(os.fsencode(path), ct.byref(handle))
+    if rc:
+        raise ValueError(f"{path.name} could not be opened, error {rc}")
+    if lib.neuronte_advances(handle) != face["trained"]:
+        lib.neuronte_close(handle)
+        raise ValueError("Character count differs from the catalogue")
+    return handle
+
+
+def bundle_info(face):
+    """Read the v5 directory and the v2 bundle header after native validation."""
+    with (ROOT / face["model"]).open("rb") as stream:
+        header = stream.read(48)
+    if (
+        len(header) != 48
+        or header[:8] != b"NEURONTE"
+        or header[32:40] != b"NEURONTE"
+        or struct.unpack_from("<III", header, 8) != (5, 2, 32)
+        or struct.unpack_from("<I", header, 40)[0] != 2
+    ):
+        raise ValueError("Expected a routed Atlas drawing for " + face["name"])
+    length = struct.unpack_from("<I", header, 20)[0]
+    networks = struct.unpack_from("<I", header, 44)[0]
+    return length, networks, face["name"]
+
+
+def find(faces, query):
+    q = query.strip().lower()
+    for f in faces:
+        if q in (
+            f["name"].lower(),
+            f["family"].lower(),
+            f["id"],
+            str(int(f["id"])),
+            f["style"].lower(),
+        ):
+            return f
+    raise ValueError(
+        "Unknown face " + repr(query) + ". Run neuronte-atlas --list to see all names."
+    )
+
+
+def png(width, height, pixels):
+    def chunk(kind, payload):
+        return (
+            struct.pack(">I", len(payload))
+            + kind
+            + payload
+            + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+        )
+
+    # The renderer writes native uint32 values, each 0xAARRGGBB. The background
+    # is opaque so the PNG needs only the three colour channels.
+    source = memoryview(pixels).cast("B")
+    channels = (2, 1, 0) if sys.byteorder == "little" else (1, 2, 3)
+    data = bytearray((1 + 3 * width) * height)
+    for y in range(height):
+        row = source[4 * width * y : 4 * width * (y + 1)]
+        dest = memoryview(data)[y * (1 + 3 * width) + 1 : (y + 1) * (1 + 3 * width)]
+        for i, k in enumerate(channels):
+            dest[i::3] = row[k::4]
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(data, 8))
+        + chunk(b"IEND", b"")
+    )
+
+
+def draw(lib, f, text, size, bold, fg, bg):
+    s = unicodedata.normalize("NFC", text).replace("\r\n", "\n")
+    if len(s) > 16384:
+        raise ValueError("Use up to 16,384 characters per render.")
+    lines = s.split("\n")
+    handle = load(lib, f)
+    try:
+        missing = sorted(
+            {c for line in lines for c in line if lib.neuronte_untrained(handle, ord(c))}
+        )
+        if missing:
+            codes = ", ".join("U+%04X" % ord(c) for c in missing[:32])
+            raise ValueError("This family does not contain " + codes)
+        encoded = [line.encode("utf-8") for line in lines]
+        lengths = [
+            lib.neuronte_text_width_exact(handle, line, len(line), bold, size) for line in encoded
+        ]
+        if min(lengths) < 0:
+            raise ValueError("The renderer could not measure the text.")
+        margin = max(4, round(size * 0.32))
+        step = round(size * 1.25)
+        width = max(lengths) + 2 * margin
+        height = step * len(encoded) + 2 * margin
+        if width * height > 24000000 or max(width, height) > 65535:
+            raise ValueError("Choose shorter text or a smaller em size to fit 24 megapixels.")
+        pixels = (ct.c_uint32 * (width * height))()
+        packed = struct.pack("=I", bg) * width
+        for y in range(height):
+            ct.memmove(ct.addressof(pixels) + 4 * width * y, packed, len(packed))
+        for i, (line, length) in enumerate(zip(encoded, lengths)):
+            y = margin + i * step - round(size * 0.40)
+            wrote = lib.neuronte_draw_text_exact(
+                handle, pixels, width, width, height, margin, y, size, bold, line, len(line), fg
+            )
+            if wrote != length:
+                raise ValueError("Rendered width differs from the measured width.")
+        return png(width, height, pixels)
+    finally:
+        lib.neuronte_close(handle)
+
+
+def rgb(s):
+    import re
+
+    if not re.fullmatch(r"#?[a-fA-F0-9]{6}", s):
+        raise argparse.ArgumentTypeError("Use a six-digit RGB value such as 163C69.")
+    return 0xFF000000 | int(s.removeprefix("#"), 16)
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        epilog='Example: neuronte-atlas Shinobi "Night Run" --size 96 -o night.png',
+    )
+    p.add_argument("face", nargs="?", help="Family name or number")
+    p.add_argument(
+        "text", nargs="*", help="UTF-8 text, with optional newlines. Defaults to the family sample."
+    )
+    p.add_argument("-o", "--output", type=Path, help="Write a new PNG file at this path")
+    p.add_argument("-s", "--size", type=int, default=88, help="Em in pixels, 8 through 512")
+    p.add_argument("-b", "--bold", action="store_true", help="Apply Neuronte synthetic bold")
+    p.add_argument("--ink", type=rgb, default="151819", help="Foreground RGB")
+    p.add_argument("--paper", type=rgb, default="ffffff", help="Background RGB")
+    p.add_argument("--library", type=Path, help="Path to libneuronte.so")
+    p.add_argument(
+        "--extended",
+        action="store_true",
+        help="Use the 48 MiB native reader and full Bonanza model (Linux x86-64)",
+    )
+    action = p.add_mutually_exclusive_group()
+    action.add_argument("--list", action="store_true", help="Print available families")
+    action.add_argument("--gallery", action="store_true", help="Open the offline type tester")
+    action.add_argument(
+        "--studio",
+        action="store_true",
+        help="Open the native preview and PNG exporter (requires Tk)",
+    )
+    action.add_argument(
+        "--verify",
+        action="store_true",
+        help="Verify files, load models and report the largest bundle",
+    )
+    action.add_argument("--weights", action="store_true", help="Print a model file path")
+    action.add_argument("--ttf", action="store_true", help="Print a TrueType file path")
+    action.add_argument("--woff2", action="store_true", help="Print a web font path")
+    o = p.parse_args()
+    data = json.loads((ROOT / "catalogue.json").read_text())
+    faces = data["families"]
+    if o.extended:
+        if o.gallery or o.ttf or o.woff2:
+            p.error(
+                "--extended selects a native model. Web and desktop fonts use the standard drawing."
+            )
+        o.library = select_extended(faces, o.library)
+    if o.studio:
+        if o.output:
+            p.error("Use -o without --studio to render to a new file.")
+        if not 8 <= o.size <= 256:
+            p.error("Choose a studio size between 8 and 256.")
+        f = find(faces, o.face or "Bonanza") if o.face or o.extended else faces[0]
+        lib = library(o.library)
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(ROOT / "bin"))
+        try:
+            from atlas_studio import launch
+        except ImportError as exc:
+            raise ValueError(
+                "The studio needs Python with Tk support. Use --gallery for the browser tester."
+            ) from exc
+        launch(
+            ROOT,
+            faces,
+            f,
+            lib,
+            draw,
+            o.size,
+            f"#{o.ink & 0xFFFFFF:06x}",
+            f"#{o.paper & 0xFFFFFF:06x}",
+            int(o.bold),
+            " ".join(o.text),
+        )
+    elif o.gallery:
+        gallery = ROOT / "index.html"
+        if not gallery.is_file():
+            raise ValueError("Missing gallery at " + str(gallery))
+        if not webbrowser.open(gallery.as_uri()):
+            print(gallery)
+    elif o.verify:
+        lib = library(o.library)
+        selected = [find(faces, o.face)] if o.face else faces
+        details = []
+        for f in selected:
+            inspect_file(f["ttf"], f["ttf_sha256"])
+            inspect_file(f["woff2"], f["woff2_sha256"])
+            lib.neuronte_close(load(lib, f))
+            details.append(bundle_info(f))
+        length, networks, name = max(details)
+        label = "1 family" if len(selected) == 1 else f"{len(selected)} families"
+        print(
+            f"Verified {label} with {sum(f['trained'] for f in selected):,} trained character entries."
+        )
+        prefix = "Largest bundle" if len(selected) > 1 else "Bundle"
+        print(
+            f"{prefix} · {name} · {length:,} bytes ({length / 1048576:.2f} MiB) · {networks} networks"
+        )
+    elif o.list or not o.face:
+        if not o.face and (o.output or o.weights or o.ttf or o.woff2):
+            p.error("Specify the face name or number.")
+        for f in faces:
+            print(f"{f['id']}  {f['name']:<11}  {f['style']:<25}  {f['use']}")
+    else:
+        f = find(faces, o.face)
+        if o.weights or o.ttf or o.woff2:
+            key = "model" if o.weights else "ttf" if o.ttf else "woff2"
+            print(ROOT / f[key])
+        elif o.output:
+            if not 8 <= o.size <= 512:
+                p.error("--size must be between 8 and 512")
+            if o.output.exists():
+                p.error("Choose a new output path. That file already exists.")
+            text = " ".join(o.text) or f["sample"]
+            rendered = draw(library(o.library), f, text, o.size, int(o.bold), o.ink, o.paper)
+            with o.output.open("xb") as fd:
+                fd.write(rendered)
+            print(o.output)
+        else:
+            if o.text:
+                p.error("Add -o output.png to render the text.")
+            print(
+                f"{f['family']}  ·  {f['style']}\n{f['trained']} characters, {f['use']}\n{ROOT / f['model']}\n{ROOT / f['ttf']}\n{ROOT / f['woff2']}"
+            )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, AttributeError) as exc:
+        print(f"neuronte-atlas: {exc}", file=sys.stderr)
+        sys.exit(1)
